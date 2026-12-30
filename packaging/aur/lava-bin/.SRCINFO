@@ -1,0 +1,26 @@
+pkgbase = lava-bin
+	pkgdesc = Lightweight native local-first Markdown notes app with Material You theming
+	pkgver = 0.1.0
+	pkgrel = 1
+	url = https://github.com/TTsdzb/lava
+	arch = x86_64
+	license = MIT
+	depends = cairo
+	depends = fontconfig
+	depends = glib2
+	depends = glibc>=2.39
+	depends = graphene
+	depends = gtk4>=1:4.14
+	depends = harfbuzz
+	depends = hicolor-icon-theme
+	depends = libgcc
+	depends = pango
+	optdepends = ffmpeg: audio and video transcoding and media preview
+	provides = lava=0.1.0
+	conflicts = lava
+	options = !strip
+	options = !debug
+	source = lava-bin-0.1.0-x86_64.tar.gz::https://github.com/TTsdzb/lava/releases/download/v0.1.0/lava-v0.1.0-linux-x86_64.tar.gz
+	sha256sums = 1161b3bab7d920e512e355d9c836c16d7f4c96da30924d7af64a8185d0657fbb
+
+pkgname = lava-bin
