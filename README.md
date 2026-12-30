@@ -29,7 +29,7 @@
 
 ### Arch Linux (AUR)
 
-仓库 [`packaging/aur/`](packaging/aur/) 提供了遵循 Arch Packaging Guidelines 的 `lava-bin` `PKGBUILD` 与 `.SRCINFO`（指向最新 GitHub Release 的预编译 x86_64 包）。将对应的 GitHub Release 公开后即可在该目录执行 `makepkg -si` 安装或推送至 AUR。
+仓库 [`packaging/aur/lava-bin/`](packaging/aur/lava-bin/) 提供了遵循 Arch Packaging Guidelines 的 `lava-bin` `PKGBUILD` 与 `.SRCINFO`（指向最新 GitHub Release 的预编译 x86_64 包）。将对应的 GitHub Release 公开后即可在该目录执行 `makepkg -si` 安装或推送至 AUR。
 
 ## 配置分层
 

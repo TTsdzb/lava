@@ -26,7 +26,7 @@ jobs:
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
           else
-            echo "version=$(node -p "require('./nsh.json').version")" >> "$GITHUB_OUTPUT"
+            echo "version=$(python3 -c "import json; print(json.load(open('nsh.json'))['version'])")" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Install Linux dependencies
@@ -68,7 +68,7 @@ jobs:
           if-no-files-found: error
 
   windows-x64:
-    runs-on: windows-latest
+    runs-on: windows-2025
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -98,24 +98,19 @@ jobs:
           "$env:LOCALAPPDATA\nsh\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
 
       - name: Package Windows x86_64
-        shell: pwsh
+        shell: bash
         env:
           VERSION: ${{ steps.ver.outputs.version }}
         run: |
-          nsh package -v --target windows --app-version $env:VERSION *>&1 | Tee-Object -FilePath package.log
-          if ($LASTEXITCODE -ne 0) {
-            exit $LASTEXITCODE
-          }
-          if (Select-String -Path package.log -SimpleMatch "did not build, so it has the prebuilt one" -Quiet) {
-            Write-Error "nsh silently fell back to the prebuilt runner!"
+          set -euo pipefail
+          nsh package -v --target windows --app-version "$VERSION" 2>&1 | tee package.log
+          if grep -Fq "did not build, so it has the prebuilt one" package.log; then
+            echo "ERROR: nsh silently fell back to the prebuilt runner!"
             exit 1
-          }
-          if (-not (Test-Path ".nsh\out\Lava\Lava.exe")) {
-            Write-Error "Missing .nsh\out\Lava\Lava.exe"
-            exit 1
-          }
-          New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Copy-Item ".nsh\out\Lava.zip" "dist\lava-v$($env:VERSION)-windows-x86_64.zip" -Force
+          fi
+          test -f .nsh/out/Lava/Lava.exe
+          mkdir -p dist
+          cp .nsh/out/Lava.zip "dist/lava-v${VERSION}-windows-x86_64.zip"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -189,6 +184,20 @@ jobs:
             echo "version=$(python3 -c "import json; print(json.load(open('nsh.json'))['version'])")" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Validate Android signing secrets
+        env:
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          for var in ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD; do
+            if [ -z "${!var}" ]; then
+              echo "ERROR: Repository secret $var is missing or empty"
+              exit 1
+            fi
+          done
+
       - name: Setup Java 21
         uses: actions/setup-java@v4
         with:
@@ -231,19 +240,10 @@ jobs:
           curl -fsSL "https://github.com/longbridge/nsh/releases/download/${NSH_VERSION}/install.sh" | NSH_VERSION="${NSH_VERSION}" sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
-      - name: Package Android arm64 APK
-        env:
-          VERSION: ${{ steps.ver.outputs.version }}
-        run: |
-          set -o pipefail
-          nsh package -v --target android --abi arm64-v8a --app-version "$VERSION" 2>&1 | tee package.log
-          if grep -Fq "did not build, so it has the prebuilt one" package.log; then
-            echo "ERROR: nsh silently fell back to the prebuilt runner!"
-            exit 1
-          fi
-          test -f .nsh/out/Lava.apk
+      - name: Install NSH Android runtime
+        run: nsh component add android
 
-      - name: Sign Android APK with repository secrets
+      - name: Package, sign, and verify Android arm64 APK
         env:
           VERSION: ${{ steps.ver.outputs.version }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -251,31 +251,53 @@ jobs:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
-          for var in ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD; do
-            if [ -z "${!var}" ]; then
-              echo "ERROR: Repository secret $var is missing or empty"
-              exit 1
-            fi
-          done
+          set -euo pipefail
+          umask 077
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d ' \t\r\n' | base64 -d > "$RUNNER_TEMP/release.keystore"
+          KEYSTORE_PATH="$RUNNER_TEMP/release.keystore"
+          # nsh takes one password for both keystore and key; normalize two-password JKS files to PKCS12.
+          if [ "$ANDROID_KEY_PASSWORD" != "$ANDROID_KEYSTORE_PASSWORD" ]; then
+            keytool -importkeystore -noprompt \
+              -srckeystore "$RUNNER_TEMP/release.keystore" \
+              -srcalias "$ANDROID_KEY_ALIAS" \
+              -srcstorepass:env ANDROID_KEYSTORE_PASSWORD \
+              -srckeypass:env ANDROID_KEY_PASSWORD \
+              -destkeystore "$RUNNER_TEMP/release.p12" \
+              -deststoretype PKCS12 \
+              -deststorepass:env ANDROID_KEYSTORE_PASSWORD \
+              -destkeypass:env ANDROID_KEYSTORE_PASSWORD
+            KEYSTORE_PATH="$RUNNER_TEMP/release.p12"
+          fi
+          export NSH_KEYSTORE_PASSWORD="$ANDROID_KEYSTORE_PASSWORD"
+          nsh package -v --target android --abi arm64-v8a --app-version "$VERSION" \
+            --keystore "$KEYSTORE_PATH" --key-alias "$ANDROID_KEY_ALIAS" 2>&1 | tee package.log
+          if grep -Fq "did not build, so it has the prebuilt one" package.log; then
+            echo "ERROR: nsh silently fell back to the prebuilt runner!"
+            exit 1
+          fi
+          test -f .nsh/out/Lava.apk
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
           ZIPALIGN="$BUILD_TOOLS/zipalign"
           APKSIGNER="$BUILD_TOOLS/apksigner"
           mkdir -p dist
-          # Re-align and re-sign with separate keystore/key passwords since nsh uses one password for both.
-          "$ZIPALIGN" -f -p 4 .nsh/out/Lava.apk "$RUNNER_TEMP/aligned.apk"
-          "$APKSIGNER" sign \
-            --ks "$RUNNER_TEMP/release.keystore" \
-            --ks-key-alias "$ANDROID_KEY_ALIAS" \
-            --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
-            --key-pass env:ANDROID_KEY_PASSWORD \
-            --out "dist/lava-v${VERSION}-android-arm64.apk" \
-            "$RUNNER_TEMP/aligned.apk"
+          if "$ZIPALIGN" -c -P 16 4 .nsh/out/Lava.apk; then
+            cp .nsh/out/Lava.apk "dist/lava-v${VERSION}-android-arm64.apk"
+          else
+            "$ZIPALIGN" -f -P 16 4 .nsh/out/Lava.apk "$RUNNER_TEMP/aligned.apk"
+            "$APKSIGNER" sign \
+              --ks "$RUNNER_TEMP/release.keystore" \
+              --ks-key-alias "$ANDROID_KEY_ALIAS" \
+              --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
+              --key-pass env:ANDROID_KEY_PASSWORD \
+              --out "dist/lava-v${VERSION}-android-arm64.apk" \
+              "$RUNNER_TEMP/aligned.apk"
+          fi
+          "$ZIPALIGN" -c -P 16 4 "dist/lava-v${VERSION}-android-arm64.apk"
           "$APKSIGNER" verify --verbose "dist/lava-v${VERSION}-android-arm64.apk"
 
       - name: Clean up temporary keystore files
         if: always()
-        run: rm -f "$RUNNER_TEMP/release.keystore" "$RUNNER_TEMP/aligned.apk"
+        run: rm -f "$RUNNER_TEMP/release.keystore" "$RUNNER_TEMP/release.p12" "$RUNNER_TEMP/aligned.apk"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -296,9 +318,18 @@ jobs:
           merge-multiple: true
 
       - name: Generate SHA256SUMS.txt
+        env:
+          TAG: ${{ github.ref_name }}
         run: |
+          set -euo pipefail
           cd artifacts
+          VERSION="${TAG#v}"
+          test -s "lava-v${VERSION}-linux-x86_64.tar.gz"
+          test -s "lava-v${VERSION}-windows-x86_64.zip"
+          test -s "lava-v${VERSION}-macos-arm64.zip"
+          test -s "lava-v${VERSION}-android-arm64.apk"
           sha256sum lava-* > SHA256SUMS.txt
+          sha256sum --check SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Create or update draft release
@@ -307,8 +338,18 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         run: |
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" artifacts/* --clobber
+          set -euo pipefail
+          if draft=$(gh release view "$TAG" --json isDraft --jq '.isDraft' 2>/dev/null); then
+            if [ "$draft" != "true" ]; then
+              echo "::error::Refusing to replace assets on a published release"
+              exit 1
+            fi
           else
-            gh release create "$TAG" artifacts/* --draft --generate-notes --title "Lava ${TAG}"
+            gh release create "$TAG" --verify-tag --draft --generate-notes --title "Lava ${TAG}"
           fi
+          assets=(artifacts/*)
+          gh release upload "$TAG" "${assets[@]}" --clobber
+          gh release view "$TAG" --json isDraft,assets > release.json
+          jq -e --args '.isDraft and
+            (([.assets[] | select(.state == "uploaded" and .size > 0) | .name] | sort)
+              == ($ARGS.positional | sort))' "${assets[@]##*/}" < release.json
