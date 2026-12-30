@@ -1,0 +1,8 @@
+allow-unwrap-in-tests = false
+allow-expect-in-tests = false
+
+disallowed-methods = [
+    { path = "core::option::Option::unwrap_unchecked", reason = "unwrap/expect 系列方法在项目规则中被禁止" },
+    { path = "core::result::Result::unwrap_unchecked", reason = "unwrap/expect 系列方法在项目规则中被禁止" },
+    { path = "core::result::Result::unwrap_err_unchecked", reason = "unwrap/expect 系列方法在项目规则中被禁止" },
+]

@@ -1,0 +1,10 @@
+pub mod backlinks;
+pub mod conflict;
+pub mod editor;
+pub mod files;
+pub mod media;
+pub mod onboarding;
+pub mod palette;
+pub mod search;
+pub mod settings;
+pub mod split;

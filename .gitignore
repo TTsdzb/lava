@@ -1,0 +1,10 @@
+.nsh/
+target/
+.DS_Store
+*.jks
+*.keystore
+*.pfx
+packaging/aur/pkg/
+packaging/aur/src/
+packaging/aur/*.tar.*
+packaging/aur/*.pkg.*

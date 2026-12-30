@@ -1,0 +1,22 @@
+{
+  "version": 2,
+  "packages": [
+    {
+      "name": "nsh-m3",
+      "version": "0.4.2",
+      "source": "crates.io",
+      "checksum": "sha256-de7b3d45591fb431cd39316e7382024bff440cb663538fcda1c5ba6665d260e0",
+      "dir": "nsh-m3/0.4.2",
+      "module": "nsh-m3",
+      "exports": {
+        "nsh-m3/icons": "src/icon/tsx/index.ts",
+        "nsh-m3/icons/filled": "src/icon/tsx/filled.ts",
+        "nsh-m3/icons/outlined": "src/icon/tsx/outlined.ts",
+        "nsh-m3/icons/rounded": "src/icon/tsx/rounded.ts",
+        "nsh-m3/icons/rounded-filled": "src/icon/tsx/rounded_filled.ts",
+        "nsh-m3/icons/sharp": "src/icon/tsx/sharp.ts",
+        "nsh-m3/icons/sharp-filled": "src/icon/tsx/sharp_filled.ts"
+      }
+    }
+  ]
+}

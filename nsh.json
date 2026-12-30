@@ -1,0 +1,31 @@
+{
+  "name": "Lava",
+  "id": "io.github.ttsdzb.lava",
+  "version": "0.1.0",
+  "build": 1,
+  "rust": ".",
+  "root": "App",
+  "appearance": "system",
+  "icon": {
+    "linux": "assets/icon.png",
+    "windows": "assets/icon.png",
+    "macos": "assets/icon.png",
+    "android": {
+      "foreground": "assets/icon-android-fg.png",
+      "background": "#211410",
+      "monochrome": "assets/icon-android-mono.png"
+    }
+  },
+  "assets": ["LICENSE", "assets/icon.svg"],
+  "android": {
+    "minSdk": 26,
+    "permissions": [
+      "MANAGE_EXTERNAL_STORAGE",
+      { "name": "READ_EXTERNAL_STORAGE", "maxSdkVersion": 29 },
+      { "name": "WRITE_EXTERNAL_STORAGE", "maxSdkVersion": 29 }
+    ]
+  },
+  "dependencies": {
+    "nsh-m3": "^0.4.2"
+  }
+}

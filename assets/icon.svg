@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <!-- Rich warm volcanic obsidian squircle background -->
+    <linearGradient id="bgGrad" x1="160" y1="80" x2="864" y2="944" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#35201A"/>
+      <stop offset="52%" stop-color="#221511"/>
+      <stop offset="100%" stop-color="#150C0A"/>
+    </linearGradient>
+    <radialGradient id="ambientGlow" cx="512" cy="590" r="390" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#E05A2B" stop-opacity="0.34"/>
+      <stop offset="55%" stop-color="#9C3B1A" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#150C0A" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rimGrad" x1="160" y1="80" x2="864" y2="944" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#8A4A35" stop-opacity="0.85"/>
+      <stop offset="50%" stop-color="#532B1E" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#3A1D14" stop-opacity="0.7"/>
+    </linearGradient>
+    <!-- Cream note sheet gradient -->
+    <linearGradient id="pageGrad" x1="300" y1="220" x2="740" y2="820" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFF5EE"/>
+      <stop offset="100%" stop-color="#F2DDD2"/>
+    </linearGradient>
+    <!-- Folded corner underside -->
+    <linearGradient id="foldGrad" x1="596" y1="216" x2="720" y2="340" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#DFB9A8"/>
+      <stop offset="100%" stop-color="#C99884"/>
+    </linearGradient>
+    <!-- Molten terracotta-amber flame/droplet -->
+    <linearGradient id="lavaGrad" x1="512" y1="382" x2="512" y2="700" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFB38A"/>
+      <stop offset="32%" stop-color="#EE6B35"/>
+      <stop offset="72%" stop-color="#C4532D"/>
+      <stop offset="100%" stop-color="#8F2E12"/>
+    </linearGradient>
+    <linearGradient id="coreGrad" x1="512" y1="490" x2="512" y2="668" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFE6CE"/>
+      <stop offset="65%" stop-color="#FF9B66"/>
+      <stop offset="100%" stop-color="#E05A2B"/>
+    </linearGradient>
+    <filter id="pageShadow" x="-15%" y="-12%" width="130%" height="132%">
+      <feDropShadow dx="0" dy="18" stdDeviation="20" flood-color="#0D0604" flood-opacity="0.55"/>
+    </filter>
+    <filter id="flameGlow" x="-28%" y="-25%" width="156%" height="156%">
+      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#C4532D" flood-opacity="0.38"/>
+    </filter>
+  </defs>
+
+  <!-- Outer rounded squircle -->
+  <rect x="72" y="72" width="880" height="880" rx="204" fill="url(#bgGrad)"/>
+  <rect x="72" y="72" width="880" height="880" rx="204" fill="url(#ambientGlow)"/>
+  <rect x="76" y="76" width="872" height="872" rx="200" fill="none" stroke="url(#rimGrad)" stroke-width="8"/>
+
+  <!-- Subtle back stacked note sheet -->
+  <rect x="266" y="250" width="430" height="548" rx="54" transform="rotate(-6.5 481 524)" fill="#4B2B21" fill-opacity="0.65" stroke="#7A4432" stroke-opacity="0.35" stroke-width="3"/>
+
+  <!-- Primary folded Markdown note card -->
+  <g filter="url(#pageShadow)">
+    <path d="M342 216 H598 L728 346 V750 C728 784 700 812 666 812 H342 C308 812 280 784 280 750 V278 C280 244 308 216 342 216 Z" fill="url(#pageGrad)"/>
+    <!-- Subtle inner top highlight -->
+    <path d="M342 219 H596 L725 348 V360" fill="none" stroke="#FFFFFF" stroke-opacity="0.65" stroke-width="3" stroke-linejoin="round"/>
+    <!-- Folded corner triangle -->
+    <path d="M598 216 V294 C598 323 621 346 650 346 H728 Z" fill="url(#foldGrad)"/>
+  </g>
+
+  <!-- Crisp minimal Markdown header line + accent -->
+  <rect x="348" y="294" width="176" height="22" rx="11" fill="#D5B5A7"/>
+  <rect x="348" y="336" width="118" height="16" rx="8" fill="#E3C8BC"/>
+
+  <!-- Centered molten volcanic flame droplet (Lava emblem) -->
+  <g filter="url(#flameGlow)">
+    <path d="M506 392
+             C510 426 534 452 558 478
+             C586 508 608 543 608 588
+             C608 650 562 696 504 696
+             C446 696 400 650 400 588
+             C400 556 413 526 434 503
+             C439 498 446 502 446 509
+             C446 525 456 535 466 535
+             C476 535 480 524 477 506
+             C471 466 479 426 500 392
+             C502 388 505 388 506 392 Z"
+          fill="url(#lavaGrad)"/>
+    <!-- Warm luminous inner core -->
+    <path d="M506 516
+             C526 544 548 566 548 601
+             C548 632 528 654 504 654
+             C480 654 460 632 460 601
+             C460 578 471 560 486 542
+             C493 534 500 524 506 516 Z"
+          fill="url(#coreGrad)"/>
+  </g>
+
+  <!-- Bottom note accent bar -->
+  <rect x="382" y="734" width="244" height="16" rx="8" fill="#DEC1B4"/>
+</svg>
