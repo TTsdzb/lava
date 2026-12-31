@@ -21,6 +21,6 @@ pkgbase = lava-bin
 	options = !strip
 	options = !debug
 	source = lava-bin-0.1.0-x86_64.tar.gz::https://github.com/TTsdzb/lava/releases/download/v0.1.0/lava-v0.1.0-linux-x86_64.tar.gz
-	sha256sums = 1161b3bab7d920e512e355d9c836c16d7f4c96da30924d7af64a8185d0657fbb
+	sha256sums = c16efad35a990270de236ca91645fe5c929ce80a7b81bfba86f909b7af6d2f07
 
 pkgname = lava-bin

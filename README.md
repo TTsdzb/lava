@@ -83,7 +83,7 @@ cargo tree -p nsh-app-lava --target aarch64-linux-android  # 零 onig / ravif / 
 
 ## 自动化构建与发布
 
-- **CI**（[`.github/workflows/ci.yml`](.github/workflows/ci.yml)）：推送 `main` 或发起 PR 时在 `ubuntu-24.04` 执行 `cargo fmt --check`、`clippy`、`cargo test` 与 `nsh check`。
+- **CI**（[`.github/workflows/ci.yml`](.github/workflows/ci.yml)）：发起 PR 或手动触发时在 `ubuntu-24.04` 执行 `cargo fmt --check`、`clippy`、`cargo test` 与 `nsh check`。
 - **Release**（[`.github/workflows/release.yml`](.github/workflows/release.yml)）：推送形如 `v*` 的标签（如 `git tag v0.1.0 && git push origin v0.1.0`）时，并行编译 `linux-x86_64`、`windows-x86_64`、`macos-arm64`（ad-hoc 自签）与 `android-arm64`（使用 Repository Secrets `ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`、`ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD` 签名），生成 `SHA256SUMS.txt` 并创建 **草稿 Release** 供手动检查后发布。
 
 ## 文档与许可
