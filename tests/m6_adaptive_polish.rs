@@ -193,6 +193,77 @@ fn desktop_tab_strip_keeps_three_tabs_visible() -> Test {
 }
 
 #[test]
+fn desktop_tab_hover_covers_title_and_close_button() -> Test {
+    fn background(app: &Headless, selector: &str) -> Test<Option<u32>> {
+        Ok(app
+            .screen()
+            .view_style(selector)?
+            .ok_or(selector)?
+            .background_color)
+    }
+
+    let (mut app, _dir) = fixture(1280., 820., 2)?;
+    app.press("id:file-/note0.md")?;
+    app.press("id:file-/note1.md")?;
+    let pill = "id:tab-item-/note0.md";
+    let title = "id:tab-/note0.md";
+    let close = "label:关闭 note0.md";
+    let screen = app.screen();
+    assert!(screen.selected("id:tab-/note1.md")?);
+    assert!(!screen.selected(title)?);
+    let bounds = screen.layout(pill)?.ok_or(pill)?.bounds;
+    for selector in [title, close] {
+        let child = screen.layout(selector)?.ok_or(selector)?.bounds;
+        assert!(
+            !child.is_empty() && child.is_contained_within(&bounds),
+            "{selector}: {child:?}, tab: {bounds:?}"
+        );
+    }
+
+    assert_eq!(background(&app, pill)?, None);
+    app.hover(title)?;
+    let hover = background(&app, pill)?.ok_or("missing tab hover background")?;
+    assert_eq!(background(&app, title)?, None);
+    app.hover(close)?;
+    assert_eq!(background(&app, pill)?, Some(hover));
+    Ok(())
+}
+
+#[test]
+fn desktop_tab_long_title_truncates_before_close_button() -> Test {
+    let dir = tempfile::tempdir()?;
+    let root = dir.path().join("Notes");
+    fs::create_dir(&root)?;
+    let long = "恋爱绮谭 -不存在的真相- 剧情分支.md";
+    for name in [long, "a.md"] {
+        fs::write(root.join(name), name)?;
+    }
+    let mut app = launch(&dir.path().join("device"), 1280., 820., Root::of::<App>())?;
+    app.on_open_dialog(vec![root])?;
+    app.press("role:button[打开知识库]")?;
+    app.press(&format!("id:file-/{long}"))?;
+    app.press("id:file-/a.md")?;
+    let screen = app.screen();
+    let bounds =
+        |selector: &str| -> Test<_> { Ok(screen.layout(selector)?.ok_or(selector)?.bounds) };
+    let tab = bounds(&format!("id:tab-/{long}"))?;
+    let title_text = bounds(&format!("id:tab-title-/{long}"))?;
+    let close = bounds(&format!("label:关闭 {long}"))?;
+    assert!(tab.size.width.0 <= 180.5, "{tab:?}");
+    assert!(
+        !title_text.is_empty() && title_text.is_contained_within(&tab),
+        "title: {title_text:?}, tab: {tab:?}"
+    );
+    assert!(
+        title_text.origin.x.0 + title_text.size.width.0 <= close.origin.x.0 + 0.5,
+        "title: {title_text:?}, close: {close:?}"
+    );
+    let short = bounds("id:tab-/a.md")?;
+    assert!((40.0..120.0).contains(&short.size.width.0), "{short:?}");
+    Ok(())
+}
+
+#[test]
 fn middle_click_closes_the_target_tab_and_flushes_edits() -> Test {
     let (mut app, dir) = fixture(1280., 820., 2)?;
     app.press("id:file-/note0.md")?;

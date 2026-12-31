@@ -2229,7 +2229,7 @@ dependencies = [
 
 [[package]]
 name = "lava-core"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "aho-corasick",
  "blake3",
@@ -2758,7 +2758,7 @@ dependencies = [
 
 [[package]]
 name = "nsh-app-lava"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "env_logger",
  "futures-channel",

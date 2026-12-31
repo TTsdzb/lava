@@ -401,6 +401,86 @@ fn moved_links_preserve_email_examples_titles_and_exact_fragments() {
 }
 
 #[test]
+fn standalone_media_lines_split_from_list_items_and_paragraphs() {
+    use LavaBlock as B;
+    use LavaInline as I;
+
+    let doc = parse_markdown(
+        "- `char`: 存放着所有的搭档（包括觉醒）的立绘，其中也包含奇点异象的贴图
+- `Default`: 存放着当客户端无法读取立绘、曲包封面等信息时使用的默认图片
+- `Fonts`: 存放着客户端使用字体，可以自行变动
+  ![Fonts 文件内的字体文件](/assets/ac19774d7bfc9721.avif)
+- `img`: 存放着各类的客户端读取的图片文件，如各种样式的背景、note、长条图片
+- `layouts`: 存放着一些零散的小贴图，也包含一些未使用、旧版本的贴图",
+    );
+    let [B::List { items, .. }] = doc.blocks.as_slice() else {
+        panic!("expected one list: {:?}", doc.blocks);
+    };
+    assert_eq!(
+        items.iter().map(|i| i.content.len()).collect::<Vec<_>>(),
+        [1, 1, 2, 1, 1]
+    );
+    let [B::Paragraph(text), B::Paragraph(image)] = items[2].content.as_slice() else {
+        panic!("expected separate text and image: {:?}", items[2]);
+    };
+    assert_eq!(
+        I::plain_text(text),
+        "Fonts: 存放着客户端使用字体，可以自行变动"
+    );
+    assert!(
+        matches!(image.as_slice(), [I::Image(img)] if img.src == "/assets/ac19774d7bfc9721.avif")
+    );
+
+    let doc =
+        parse_markdown("- 前文\n  ![图](/assets/a.png)\n  后文\n- 视频\n  [播放](/assets/a.mp4)");
+    let [B::List { items, .. }] = doc.blocks.as_slice() else {
+        panic!("expected one tight list: {:?}", doc.blocks);
+    };
+    let [
+        B::Paragraph(before),
+        B::Paragraph(image),
+        B::Paragraph(after),
+    ] = items[0].content.as_slice()
+    else {
+        panic!("expected text, image, text: {:?}", items[0]);
+    };
+    assert_eq!(I::plain_text(before), "前文");
+    assert!(matches!(image.as_slice(), [I::Image(_)]));
+    assert_eq!(I::plain_text(after), "后文");
+    assert!(matches!(
+        items[1].content.as_slice(),
+        [B::Paragraph(_), B::Video { .. }]
+    ));
+
+    let doc = parse_markdown(
+        "首行\n换行  \n末行\n[![图](a.png)](a.md) ![图](b.png)\n点击 ![icon](/assets/icon.png) 继续",
+    );
+    let [
+        B::Paragraph(wrapped),
+        B::Paragraph(images),
+        B::Paragraph(inline),
+    ] = doc.blocks.as_slice()
+    else {
+        panic!("expected three paragraphs: {:?}", doc.blocks);
+    };
+    assert!(matches!(
+        wrapped.as_slice(),
+        [
+            I::Text(_),
+            I::SoftBreak,
+            I::Text(_),
+            I::HardBreak,
+            I::Text(_)
+        ]
+    ));
+    assert!(matches!(images.as_slice(), [I::Link { .. }, I::Image(_)]));
+    assert!(matches!(
+        inline.as_slice(),
+        [I::Text(_), I::Image(_), I::Text(_)]
+    ));
+}
+
+#[test]
 fn media_extensions_and_custom_document_pass() {
     struct AppendRule;
     impl MarkdownExtensionPlugin for AppendRule {

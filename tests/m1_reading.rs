@@ -322,6 +322,84 @@ fn mermaid_and_embedded_svg_use_images_in_reading_and_lightbox() -> TestResult {
     Ok(())
 }
 
+fn image_vault(note: &str) -> Result<TempDir, Box<dyn std::error::Error>> {
+    let dir = temp_vault()?;
+    // Solid black 200 × 120 PNG.
+    let (_, png) = nsh_core::image::decode_data_uri(
+        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMgAAAB4AQAAAACf6YBGAAAAGklEQVRIx+3BgQAAAADDoPlTX+AIVQEAAHwDDDAAAcvAQmMAAAAASUVORK5CYII=",
+    )?;
+    fs::write(dir.path().join("assets/sample.png"), png)?;
+    fs::write(dir.path().join("notes/start.md"), note)?;
+    Ok(dir)
+}
+
+#[test]
+fn lightbox_back_button_closes_viewer_on_desktop_and_mobile() -> TestResult {
+    for mobile in [false, true] {
+        let dir = image_vault("![示例](/assets/sample.png)")?;
+        let mut app = launch(dir.path(), mobile)?;
+        app.press("id:file-/notes/start.md")?;
+        app.wait_for("label:查看图片 · 示例")?;
+        app.press("label:查看图片 · 示例")?;
+        app.wait_for("id:lightbox-bar")?;
+        let screen = app.screen();
+        let bar = screen
+            .layout("id:lightbox-bar")?
+            .ok_or("missing lightbox bar")?
+            .bounds;
+        let back = screen
+            .layout("id:lightbox-back")?
+            .ok_or("missing back button")?
+            .bounds;
+        let close = screen
+            .layout("id:lightbox-close")?
+            .ok_or("missing close button")?
+            .bounds;
+        assert!(!bar.is_empty());
+        for button in [back, close] {
+            assert!(
+                !button.is_empty() && button.is_contained_within(&bar),
+                "button: {button:?}, bar: {bar:?}"
+            );
+        }
+        assert!(back.origin.x + back.size.width <= close.origin.x);
+        app.press("id:lightbox-back")?;
+        assert!(!app.screen().matches("id:lightbox-bar")?);
+    }
+    Ok(())
+}
+
+#[test]
+fn list_item_continuation_image_renders_as_block_below_text() -> TestResult {
+    let dir = image_vault(
+        "- `char`: 存放着所有的搭档（包括觉醒）的立绘，其中也包含奇点异象的贴图
+- `Default`: 存放着当客户端无法读取立绘、曲包封面等信息时使用的默认图片
+- `Fonts`: 存放着客户端使用字体，可以自行变动
+  ![Fonts 文件内的字体文件](/assets/sample.png)
+- `img`: 存放着各类的客户端读取的图片文件，如各种样式的背景、note、长条图片
+- `layouts`: 存放着一些零散的小贴图，也包含一些未使用、旧版本的贴图",
+    )?;
+    let mut app = launch(dir.path(), false)?;
+    app.press("id:file-/notes/start.md")?;
+    let image = "label:查看图片 · Fonts 文件内的字体文件";
+    let text = "text:/^Fonts/";
+    app.wait_for(image)?;
+    app.wait_for(text)?;
+    let screen = app.screen();
+    let bounds = screen.layout(image)?.ok_or(image)?.bounds;
+    let text_bounds = screen.layout(text)?.ok_or(text)?.bounds;
+    assert!(bounds.size.width.0 > 120., "{bounds:?}");
+    assert!(
+        bounds.origin.y.0 >= text_bounds.origin.y.0 + text_bounds.size.height.0 - 1.,
+        "image: {bounds:?}, text: {text_bounds:?}"
+    );
+    app.press(image)?;
+    app.wait_for("id:lightbox-bar")?;
+    app.press("id:lightbox-back")?;
+    assert!(!app.screen().matches("id:lightbox-bar")?);
+    Ok(())
+}
+
 #[test]
 fn media_gallery_and_playback_controls() -> TestResult {
     let dir = temp_vault()?;

@@ -48,32 +48,61 @@ fn tab(ws: WorkspaceStore, path: VaultPath, dirty: bool) -> AnyElement {
     let middle_path = path.clone();
     view()
         .key(path.as_str().to_string())
+        .test_id(&format!("tab-item-{}", path.as_str()))
         .flex_shrink(0.)
         .flex_row()
         .items_center()
         .rounded_lg()
+        .style_when(
+            || !reduce_motion(),
+            |s| s.transition_colors().ease_spring(fast_effects()),
+        )
         .on_aux_click(move |e: &AuxClickEvent| {
             if e.button == AuxClickButton::Middle {
                 ws.close_tab(&middle_path);
             }
         })
         .when(active, |v| {
-            v.bg(secondary_container).text_color(on_secondary_container)
+            v.bg(secondary_container)
+                .text_color(on_secondary_container)
+                .hover(|s| s.bg(|| secondary_container().opacity(0.92)))
+        })
+        .when(!active, |v| {
+            v.hover(|s| s.bg(|| primary().opacity(0.08)))
+                .active(|s| s.bg(|| primary().opacity(0.14)))
         })
         .child(
-            row_button(format!("标签页 · {name}"))
+            nsh_base::button()
+                .accessibility_label(format!("标签页 · {name}"))
                 .test_id(&format!("tab-{}", path.as_str()))
                 .selected(active)
+                .min_h(target_size)
+                .min_w(target_size)
+                .flex_row()
+                .items_center()
+                .gap_2()
+                .rounded_lg()
                 .pl_3()
+                .pr_1()
                 .max_w(px(180.))
+                .overflow_hidden()
+                .focus_visible(|s| s.outline(px(2.)).outline_color(primary))
                 .on_press(move || ws.open_note(target.clone()))
-                .child(text(name).text_sm().truncate())
+                .child(
+                    text(name)
+                        .test_id(&format!("tab-title-{}", path.as_str()))
+                        .text_sm()
+                        .flex_shrink(1.)
+                        .min_w(px(0.))
+                        .truncate(),
+                )
                 .when(dirty, |b| {
                     b.child(
                         view()
                             .test_id(&format!("dirty-{}", path.as_str()))
                             .label("未保存")
                             .size(px(6.))
+                            .flex_shrink(0.)
                             .rounded_full()
                             .bg(primary),
                     )

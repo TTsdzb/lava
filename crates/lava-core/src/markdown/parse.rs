@@ -248,16 +248,29 @@ impl Reader<'_> {
                 )) => (body, Some(tex)),
                 _ => (chunk, None),
             };
-            let mut items = inlines(body, self.src, true);
-            while matches!(items.first(), Some(I::SoftBreak | I::HardBreak)) {
-                items.remove(0);
+            let mut items = inlines(body, self.src, true).into_iter().peekable();
+            let mut text_buf = Vec::new();
+            let mut sep = None;
+            while items.peek().is_some() {
+                let mut line = Vec::new();
+                while let Some(item) = items.next_if(|i| !matches!(i, I::SoftBreak | I::HardBreak))
+                {
+                    line.push(item);
+                }
+                if let Some(media_items) = standalone_media_line(self.path, &line) {
+                    push_text_paragraph(self.path, std::mem::take(&mut text_buf), out);
+                    out.push(media(self.path, &media_items).unwrap_or(B::Paragraph(media_items)));
+                } else {
+                    if !text_buf.is_empty()
+                        && let Some(sep) = sep
+                    {
+                        text_buf.push(sep);
+                    }
+                    text_buf.extend(line);
+                }
+                sep = items.next();
             }
-            while matches!(items.last(), Some(I::SoftBreak | I::HardBreak)) {
-                items.pop();
-            }
-            if !items.is_empty() {
-                out.push(media(self.path, &items).unwrap_or(B::Paragraph(items)));
-            }
+            push_text_paragraph(self.path, text_buf, out);
             if let Some(tex) = math {
                 out.push(B::Math {
                     tex: tex.to_string(),
@@ -265,6 +278,53 @@ impl Reader<'_> {
             }
         }
     }
+}
+
+fn is_whitespace_only(item: &I) -> bool {
+    matches!(item, I::Text(s) if s.trim().is_empty())
+}
+
+fn is_image_only_inline(item: &I) -> bool {
+    match item {
+        I::Image(_) => true,
+        I::Link { content, .. } => {
+            content.iter().any(|i| matches!(i, I::Image(_)))
+                && content
+                    .iter()
+                    .all(|i| is_whitespace_only(i) || matches!(i, I::Image(_)))
+        }
+        _ => false,
+    }
+}
+
+fn standalone_media_line(base: &VaultPath, line: &[I]) -> Option<Vec<I>> {
+    let mut non_ws = Vec::new();
+    for item in line.iter().filter(|i| !is_whitespace_only(i)) {
+        if !matches!(item, I::Image(_) | I::Link { .. }) {
+            return None;
+        }
+        non_ws.push(item.clone());
+    }
+    if non_ws.is_empty() {
+        return None;
+    }
+    (media(base, &non_ws).is_some() || non_ws.iter().all(is_image_only_inline)).then_some(non_ws)
+}
+
+fn push_text_paragraph(base: &VaultPath, mut items: Vec<I>, out: &mut Vec<B>) {
+    while matches!(items.first(), Some(I::SoftBreak | I::HardBreak)) {
+        items.remove(0);
+    }
+    while matches!(items.last(), Some(I::SoftBreak | I::HardBreak)) {
+        items.pop();
+    }
+    if items
+        .iter()
+        .all(|i| matches!(i, I::SoftBreak | I::HardBreak) || is_whitespace_only(i))
+    {
+        return;
+    }
+    out.push(media(base, &items).unwrap_or(B::Paragraph(items)));
 }
 
 fn media(base: &VaultPath, items: &[I]) -> Option<B> {

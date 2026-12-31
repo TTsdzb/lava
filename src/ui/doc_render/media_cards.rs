@@ -171,6 +171,21 @@ pub fn lightbox(ws: WorkspaceStore) -> AnyElement {
             on_key("right", move |_| ws.step_image(1));
             let current = computed(move || ws.lightbox().map(|s| (s.src, s.index)));
             let single = move || ws.lightbox().is_none_or(|s| s.total <= 1);
+            let metadata = text(move || {
+                ws.lightbox().map_or(String::new(), |s| {
+                    format!(
+                        "{}   {}{}{}",
+                        s.alt,
+                        s.format_label,
+                        dimensions
+                            .get()
+                            .filter(|(i, _, _)| *i == s.index)
+                            .map_or(String::new(), |(_, w, h)| format!(" · {w} × {h}")),
+                        s.file_size_bytes
+                            .map_or(String::new(), |n| format!(" · {}", file_size(n)))
+                    )
+                })
+            });
             nsh_base::dialog()
                 .label("图片查看器")
                 .on_cancel(move || ws.close_lightbox())
@@ -181,37 +196,37 @@ pub fn lightbox(ws: WorkspaceStore) -> AnyElement {
                         .bg(|| scrim().opacity(0.88))
                         .text_color(on_surface)
                         .child(
-                            view()
+                            nsh_base::title_bar()
+                                .test_id("lightbox-bar")
+                                .h(|| px(TITLE_BAR_HEIGHT.max(target_size().0)))
                                 .bg(surface_container)
-                                .flex_row()
-                                .items_center()
-                                .px_3()
                                 .child(
-                                    text(move || {
-                                        ws.lightbox().map_or(String::new(), |s| {
-                                            format!(
-                                                "{}   {}{}{}",
-                                                s.alt,
-                                                s.format_label,
-                                                dimensions
-                                                    .get()
-                                                    .filter(|(i, _, _)| *i == s.index)
-                                                    .map_or(String::new(), |(_, w, h)| format!(
-                                                        " · {w} × {h}"
-                                                    )),
-                                                s.file_size_bytes.map_or(
-                                                    String::new(),
-                                                    |n| format!(" · {}", file_size(n))
-                                                )
+                                    view()
+                                        .flex_1()
+                                        .min_w(px(0.))
+                                        .h_full()
+                                        .flex_row()
+                                        .items_center()
+                                        .gap_2()
+                                        .px_2()
+                                        .child(
+                                            icon_action("返回", LavaIcon::Back, move || {
+                                                ws.close_lightbox()
+                                            })
+                                            .test_id("lightbox-back")
+                                            .flex_shrink(0.),
+                                        )
+                                        .child(metadata.flex_1().min_w(px(0.)).truncate())
+                                        .child(
+                                            icon_action(
+                                                "关闭灯箱",
+                                                LavaIcon::Close,
+                                                move || ws.close_lightbox(),
                                             )
-                                        })
-                                    })
-                                    .flex_1()
-                                    .truncate(),
-                                )
-                                .child(icon_action("关闭灯箱", LavaIcon::Close, move || {
-                                    ws.close_lightbox()
-                                })),
+                                            .test_id("lightbox-close")
+                                            .flex_shrink(0.),
+                                        ),
+                                ),
                         )
                         .child(dynamic(move || {
                             let (src, index) = current.get()?;
