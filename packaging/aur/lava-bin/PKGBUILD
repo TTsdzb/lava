@@ -2,7 +2,7 @@
 
 pkgname=lava-bin
 _appid=io.github.ttsdzb.lava
-pkgver=0.1.0
+pkgver=0.1.1
 pkgrel=1
 pkgdesc='Lightweight native local-first Markdown notes app with Material You theming'
 arch=('x86_64')
@@ -17,7 +17,7 @@ provides=("lava=${pkgver}")
 conflicts=('lava')
 options=('!strip' '!debug')
 source=("${pkgname}-${pkgver}-${arch[0]}.tar.gz::${url}/releases/download/v${pkgver}/lava-v${pkgver}-linux-${arch[0]}.tar.gz")
-sha256sums=('c16efad35a990270de236ca91645fe5c929ce80a7b81bfba86f909b7af6d2f07')
+sha256sums=('f14fd7e651e738e64ccf9af7fe9b6bc1e04f3bcaff382e7c5018f868469f6ac9')
 
 package() {
   cd "${srcdir}/Lava"
