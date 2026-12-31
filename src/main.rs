@@ -13,7 +13,9 @@ use nsh_platform_windows as platform;
 fn main() -> impl std::process::Termination {
     env_logger::init();
     platform::run_app(
-        platform::AppSource::Rust(platform::Root::of::<nsh_app_lava::App>()),
+        platform::AppSource::Rust(
+            platform::Root::of::<nsh_app_lava::App>().app_id("io.github.ttsdzb.lava"),
+        ),
         platform::AppOptions {
             title: "Lava".to_owned(),
             #[cfg(any(target_os = "linux", target_os = "windows"))]

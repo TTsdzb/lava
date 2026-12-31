@@ -281,6 +281,49 @@ fn resume_rechecks_legacy_access() -> Test {
 }
 
 #[test]
+fn first_frame_restores_vault_tabs_and_theme() -> Test {
+    use lava_core::{config::VaultConfig, theme::RgbColor};
+    use nsh_app_lava::ui::theme::m3_color_from_rgb;
+    use nsh_m3::theme::{SchemeVariant, Theme};
+
+    let dir = tempfile::tempdir()?;
+    let root = dir.path().join("Notes");
+    fs::create_dir(&root)?;
+    fs::write(root.join("a.md"), "# A")?;
+    fs::write(root.join("b.md"), "# B")?;
+    let seed = RgbColor::parse_hex("#123ABC").ok_or("invalid test seed")?;
+    let mut vault = VaultConfig::default();
+    vault.theme.monet_seed = seed.to_hex();
+    vault.save_to_vault(&root, None)?;
+
+    let mut device = DeviceConfig {
+        last_vault_path: Some(root.clone()),
+        ..Default::default()
+    };
+    let session = device.session_by_vault.entry(vault_key(&root)).or_default();
+    session.open_tabs = vec!["/a.md".into(), "/b.md".into()];
+    session.active_tab = Some("/a.md".into());
+    device.save(&dir.path().join("device.json"))?;
+
+    let mut app = launch(dir.path(), 1280., 820., Root::of::<App>())?;
+    // Inspect only the first mount batch, before any later wake can restore the session.
+    app.next_batch(nsh_testing::WAIT).ok_or("no first frame")?;
+    let screen = app.screen();
+    assert!(!screen.matches("id:welcome")?);
+    assert!(screen.selected("id:tab-/a.md")?);
+    assert!(screen.matches("id:tab-/b.md")?);
+    let palette = Theme::from_seed(m3_color_from_rgb(seed), SchemeVariant::TonalSpot, 0.);
+    assert_eq!(
+        screen
+            .view_style("id:file-tree")?
+            .ok_or("missing file tree")?
+            .background_color,
+        Some(palette.light.surface_container_low.0)
+    );
+    Ok(())
+}
+
+#[test]
 fn session_restore_filters_deleted_notes_and_remembers_backlinks() -> Test {
     let (mut app, dir) = fixture(1440., 900., 4)?;
     let root = dir.path().join("Notes");

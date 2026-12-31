@@ -344,14 +344,27 @@ fn strict_svg_with_cache() -> TestResult {
         text: c,
         border: c,
         primary: c,
-        font_family: "Noto Sans SC".into(),
+        font_family: "Noto Sans CJK SC".into(),
     };
+    let source = "flowchart LR\n A[开始] --> B[结束]";
+    let svg = MermaidRsRenderer.render_svg(source, &theme)?;
+    assert!(svg.contains(
+        r#"font-family="Noto Sans CJK SC,Noto Sans SC,PingFang SC,Microsoft YaHei,sans-serif""#
+    ));
+    let custom = DiagramTheme {
+        font_family: "  Custom, , noto sans sc , CUSTOM  ".into(),
+        ..theme.clone()
+    };
+    assert!(MermaidRsRenderer.render_svg(source, &custom)?.contains(
+        r#"font-family="Custom,noto sans sc,Noto Sans CJK SC,PingFang SC,Microsoft YaHei,sans-serif""#
+    ));
     let dir = tempfile::tempdir()?;
-    let svg = MermaidRsRenderer.render_cached(
-        dir.path(),
-        "flowchart LR\n A[开始] --> B[结束]",
-        &theme,
-    )?;
+    let old_key = blake3::hash(format!("v1:{theme:?}:{source}").as_bytes());
+    fs::write(dir.path().join(format!("{old_key}.svg")), "<svg></svg>")?;
+    assert_eq!(
+        MermaidRsRenderer.render_cached(dir.path(), source, &theme)?,
+        svg
+    );
     assert!(svg.contains("<svg") && !svg.contains("<foreignObject"));
     assert!(
         MermaidRsRenderer

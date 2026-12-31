@@ -33,6 +33,8 @@ pub enum WorkspaceMode {
 pub struct OpenTab {
     pub path: VaultPath,
     pub saved_source: Rc<str>,
+    /// Source at load or the last explicit save, unaffected by raw autosaves.
+    pub(super) clean_source: Rc<str>,
     pub buffer_source: Rc<str>,
     pub dirty: bool,
     pub preview_doc: Rc<LavaDocument>,
@@ -78,6 +80,7 @@ impl OpenTab {
             anchors: Rc::new(note.anchors),
             dirty: false,
             saved_source: source.clone(),
+            clean_source: source.clone(),
             preview_source: source.clone(),
             buffer_source: source,
             revision: 0,
@@ -191,7 +194,9 @@ impl WorkspaceStore {
         if self.mode() != WorkspaceMode::Reading
             && m == WorkspaceMode::Reading
             && (self.defer(PendingSave::Read)
-                || self.current().is_some_and(|t| !self.explicit_save(&t)))
+                || self
+                    .current()
+                    .is_some_and(|t| !self.flush_pending_edits(&t)))
         {
             return;
         }
@@ -250,8 +255,7 @@ impl WorkspaceStore {
         }
         if let Some(t) = self.current()
             && t.path != path
-            && (t.dirty || t.needs_format)
-            && !self.explicit_save(&t)
+            && !self.flush_pending_edits(&t)
         {
             return false;
         }
@@ -309,11 +313,7 @@ impl WorkspaceStore {
         if active && self.defer(PendingSave::Close) {
             return;
         }
-        if (tabs[i].dirty
-            || tabs[i].needs_format
-            || (active && self.mode() != WorkspaceMode::Reading))
-            && !self.explicit_save(&tabs[i])
-        {
+        if !self.flush_pending_edits(&tabs[i]) {
             return;
         }
         self.cancel_timers(path);
@@ -340,7 +340,7 @@ impl WorkspaceStore {
         let tabs = self.tabs();
         let others = tabs.iter().filter(|tab| tab.path != active);
         for tab in others.clone() {
-            if (tab.dirty || tab.needs_format) && !self.explicit_save(tab) {
+            if !self.flush_pending_edits(tab) {
                 return;
             }
         }
@@ -456,7 +456,7 @@ impl WorkspaceStore {
             *n += 1;
             *n
         });
-        tab.needs_format = schedule;
+        tab.needs_format = schedule && tab.buffer_source != tab.clean_source;
         if schedule {
             self.schedule(&tab)
         } else {
@@ -552,7 +552,16 @@ impl WorkspaceStore {
         }
     }
     pub(crate) fn save_all(self) -> bool {
-        self.tabs().iter().all(|t| self.save(t))
+        self.tabs().iter().all(|t| self.flush_pending_edits(t))
+    }
+    pub(super) fn flush_pending_edits(self, tab: &OpenTab) -> bool {
+        if tab.needs_format {
+            self.explicit_save(tab)
+        } else if tab.dirty {
+            self.save(tab)
+        } else {
+            true
+        }
     }
     fn save(self, tab: &OpenTab) -> bool {
         if self.is_composing() && self.active_tab().as_ref() == Some(&tab.path) {

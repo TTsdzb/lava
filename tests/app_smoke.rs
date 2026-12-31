@@ -68,9 +68,9 @@ fn check_welcome(app: &Headless, width: f32, height: f32) -> Result<(), String> 
 
 #[test]
 fn desktop_welcome_stays_centered_across_window_classes() -> Result<(), String> {
-    let mut app = launch(1440., 900.)?;
-    check_welcome(&app, 1440., 900.)?;
-    for (width, height) in [(1024., 768.), (720., 900.), (393., 852.)] {
+    let mut app = launch(1280., 820.)?;
+    check_welcome(&app, 1280., 820.)?;
+    for (width, height) in [(1440., 900.), (1024., 768.), (720., 900.), (393., 852.)] {
         app.set_viewport(Size::new(Points(width), Points(height)))?;
         check_welcome(&app, width, height)?;
     }

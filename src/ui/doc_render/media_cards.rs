@@ -50,56 +50,45 @@ pub(super) fn image_info(cx: RenderContext, img: &md::LavaImage) -> Option<Light
     })
 }
 
-pub(super) fn vector(src: String, _ratio: Signal<f32>) -> Svg {
-    svg(ImageSrc::from(src))
+pub(super) fn vector(src: String, _ratio: Signal<f32>) -> nsh_core::element::Image {
+    // NSH’s svg() draws paths only. Document SVGs can also contain text and images.
+    image(ImageSrc::from(src)).object_fit(ResizeMode::Contain)
 }
 
 type Dimensions = Signal<Option<(usize, i32, i32)>>;
-fn visual(
-    src: String,
-    is_svg: bool,
-    ratio: Signal<f32>,
-    dimensions: Option<(usize, Dimensions)>,
-) -> AnyElement {
-    if is_svg {
-        vector(src, ratio)
-            .w_full()
-            .aspect_ratio(ratio)
-            .into_element()
-    } else {
-        let display_src = signal(src.clone());
-        let attempted = stored(false);
-        let media = use_context::<crate::store::MediaStore>();
-        let avif = nsh_core::access::file_url_path(&src).filter(|p| {
-            p.extension()
-                .is_some_and(|e| e.eq_ignore_ascii_case("avif"))
-        });
-        image(move || ImageSrc::from(display_src.get()))
-            .on_load(
-                move |size: &nsh_core::geometry::Size<nsh_core::geometry::DevicePixels>| {
-                    if size.width.0 > 0 && size.height.0 > 0 {
-                        ratio.try_set(size.width.0 as f32 / size.height.0 as f32);
-                        if let Some((index, dims)) = dimensions {
-                            dims.try_set(Some((index, size.width.0, size.height.0)));
-                        }
+fn visual(src: String, ratio: Signal<f32>, dimensions: Option<(usize, Dimensions)>) -> AnyElement {
+    let display_src = signal(src.clone());
+    let attempted = stored(false);
+    let media = use_context::<crate::store::MediaStore>();
+    let avif = nsh_core::access::file_url_path(&src).filter(|p| {
+        p.extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("avif"))
+    });
+    image(move || ImageSrc::from(display_src.get()))
+        .on_load(
+            move |size: &nsh_core::geometry::Size<nsh_core::geometry::DevicePixels>| {
+                if size.width.0 > 0 && size.height.0 > 0 {
+                    ratio.try_set(size.width.0 as f32 / size.height.0 as f32);
+                    if let Some((index, dims)) = dimensions {
+                        dims.try_set(Some((index, size.width.0, size.height.0)));
                     }
-                },
-            )
-            .on_error(move |_: &str| {
-                if let (Some(media), Some(path)) = (media, avif.as_ref())
-                    && !attempted.with(|v| std::mem::replace(v, true))
-                {
-                    media.decode_avif_fallback(path.clone(), move |url| {
-                        display_src.try_set(url.clone());
-                        measure(url, ratio);
-                    });
                 }
-            })
-            .w_full()
-            .aspect_ratio(ratio)
-            .object_fit(ResizeMode::Contain)
-            .into_element()
-    }
+            },
+        )
+        .on_error(move |_: &str| {
+            if let (Some(media), Some(path)) = (media, avif.as_ref())
+                && !attempted.with(|v| std::mem::replace(v, true))
+            {
+                media.decode_avif_fallback(path.clone(), move |url| {
+                    display_src.try_set(url.clone());
+                    measure(url, ratio);
+                });
+            }
+        })
+        .w_full()
+        .aspect_ratio(ratio)
+        .object_fit(ResizeMode::Contain)
+        .into_element()
 }
 fn aspect(src: String) -> Signal<f32> {
     let ratio = signal(16. / 9.);
@@ -134,7 +123,7 @@ pub(super) fn picture(
     } else {
         format!("查看图片 · {}", info.alt)
     };
-    let picture = visual(entry.src.clone(), entry.format_label == "SVG", ratio, None);
+    let picture = visual(entry.src.clone(), ratio, None);
     view()
         .w_full()
         .when(info.centered, |v| v.items_center())
@@ -180,7 +169,7 @@ pub fn lightbox(ws: WorkspaceStore) -> AnyElement {
             };
             on_key("left", move |_| ws.step_image(-1));
             on_key("right", move |_| ws.step_image(1));
-            let current = computed(move || ws.lightbox().map(|s| (s.src, s.format_label, s.index)));
+            let current = computed(move || ws.lightbox().map(|s| (s.src, s.index)));
             let single = move || ws.lightbox().is_none_or(|s| s.total <= 1);
             nsh_base::dialog()
                 .label("图片查看器")
@@ -225,7 +214,7 @@ pub fn lightbox(ws: WorkspaceStore) -> AnyElement {
                                 })),
                         )
                         .child(dynamic(move || {
-                            let (src, format, index) = current.get()?;
+                            let (src, index) = current.get()?;
                             let ratio = aspect(src.clone());
                             Some(
                                 scroll()
@@ -238,7 +227,6 @@ pub fn lightbox(ws: WorkspaceStore) -> AnyElement {
                                     .on_scroll(move |e: &ScrollEvent| ws.zoom(e.zoom_scale))
                                     .child(view().w(|| window().width).child(visual(
                                         src,
-                                        format == "SVG",
                                         ratio,
                                         Some((index, dimensions)),
                                     ))),

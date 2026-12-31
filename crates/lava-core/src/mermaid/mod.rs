@@ -33,10 +33,20 @@ impl DiagramRenderer for MermaidRsRenderer {
             options.theme = mermaid_rs_renderer::Theme::dark();
         }
         let t = &mut options.theme;
-        t.font_family = format!(
-            "{}, Noto Sans CJK SC, Microsoft YaHei, sans-serif",
-            theme.font_family
-        );
+        let mut fonts: Vec<&str> = Vec::new();
+        for family in theme.font_family.split(',').chain([
+            "Noto Sans CJK SC",
+            "Noto Sans SC",
+            "PingFang SC",
+            "Microsoft YaHei",
+            "sans-serif",
+        ]) {
+            let family = family.trim();
+            if !family.is_empty() && !fonts.iter().any(|f| f.eq_ignore_ascii_case(family)) {
+                fonts.push(family);
+            }
+        }
+        t.font_family = fonts.join(", ");
         t.background = theme.bg.to_hex();
         t.primary_color = theme.surface.to_hex();
         t.primary_border_color = theme.primary.to_hex();
@@ -67,7 +77,7 @@ impl MermaidRsRenderer {
         source: &str,
         theme: &DiagramTheme,
     ) -> Result<String, DiagramError> {
-        let key = blake3::hash(format!("v1:{theme:?}:{source}").as_bytes());
+        let key = blake3::hash(format!("v2:{theme:?}:{source}").as_bytes());
         let path = dir.join(format!("{key}.svg"));
         if let Ok(svg) = fs::read_to_string(&path)
             && svg.contains("<svg")

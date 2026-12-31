@@ -1,0 +1,7 @@
+# Picked up by both the root workspace and nsh's `.nsh/rust-describe` packaging workspace.
+# Keep `panic = "unwind"` because nsh-core and nsh-engine rely on `catch_unwind`.
+[profile.runner]
+opt-level = "z"
+
+[profile.runner.package."*"]
+opt-level = "z"

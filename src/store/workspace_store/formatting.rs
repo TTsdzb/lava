@@ -116,7 +116,8 @@ impl WorkspaceStore {
         }
         self.tabs.update(|tabs| {
             if let Some(t) = tabs.iter_mut().find(|t| t.path == tab.path) {
-                t.needs_format = false
+                t.clean_source = t.buffer_source.clone();
+                t.needs_format = false;
             }
         });
         true
@@ -230,31 +231,30 @@ impl WorkspaceStore {
     pub(crate) fn graduate_links(self, old: &VaultPath, new: &VaultPath) {
         use lava_core::media::rewrite_in_memory_note;
         for mut tab in self.tabs() {
-            // Patch the saved baseline separately. A dirty editor can contain a
-            // new link, or already have removed the link present on disk.
+            // The buffer, raw autosave and last explicit save can each contain
+            // different links. Graduation itself is not a user edit.
             let saved = rewrite_in_memory_note(&tab.saved_source, &tab.path, old, new);
+            let clean = rewrite_in_memory_note(&tab.clean_source, &tab.path, old, new);
             let buffer = rewrite_in_memory_note(&tab.buffer_source, &tab.path, old, new);
-            if buffer.is_none() && saved.is_none() {
+            if buffer.is_none() && saved.is_none() && clean.is_none() {
                 continue;
             }
             if let Some(saved) = saved {
-                tab.saved_source = saved.into()
+                tab.saved_source = saved.into();
+            }
+            if let Some(clean) = clean {
+                tab.clean_source = clean.into();
             }
             if let Some(buffer) = buffer {
-                let updated =
-                    self.apply_edit(&tab, changed_range(&tab.buffer_source, &buffer), true);
-                if !updated.dirty {
-                    self.tabs.update(|tabs| {
-                        if let Some(t) = tabs.iter_mut().find(|t| t.path == updated.path) {
-                            t.needs_format = false
-                        }
-                    });
-                }
+                // replace_buffer stores the whole tab, including both baselines.
+                self.apply_edit(&tab, changed_range(&tab.buffer_source, &buffer), true);
             } else {
                 self.tabs.update(|tabs| {
                     if let Some(t) = tabs.iter_mut().find(|t| t.path == tab.path) {
                         t.saved_source = tab.saved_source;
+                        t.clean_source = tab.clean_source;
                         t.dirty = t.buffer_source != t.saved_source;
+                        t.needs_format = t.buffer_source != t.clean_source;
                     }
                 });
             }

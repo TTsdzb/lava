@@ -44,12 +44,21 @@ pub fn app_with_storage(
     attributes.title = Some("Lava".into());
     attributes.title_bar = Some(bar);
     attributes.close_on_press = Some(false);
+    attributes.min_size = Some(Some(size(px(360.0), px(480.0))));
     app_window()
         .id("main")
+        .default_size(size(px(1280.0), px(820.0)))
+        .restore_bounds(true)
         .attributes(attributes)
         .content(move || {
             let device = data_dir()
-                .and_then(|dir| DeviceConfig::load(&dir.join("device.json")).ok())
+                .and_then(|dir| match DeviceConfig::load(&dir.join("device.json")) {
+                    Ok(cfg) => Some(cfg),
+                    Err(err) => {
+                        log::warn!("failed to load device.json in {}: {err}", dir.display());
+                        None
+                    }
+                })
                 .unwrap_or_default();
             provide_context(FontStore::new(device.custom_editor_font_path.clone()));
             let vault = VaultStore::with_storage(device, probe, shared_root.clone());
@@ -68,7 +77,12 @@ pub fn app_with_storage(
                 }
             });
             let store = vault.theme;
-            spawn(async move { vault.startup() });
+            untracked(|| vault.startup());
+            // The engine can drain startup wakes before polling the tasks created above.
+            let first_frame = next_frame();
+            spawn(async move {
+                let _ = first_frame.await;
+            });
             provide_context(vault);
             provide_context(vault.media());
             provide_context(store);
@@ -183,34 +197,12 @@ fn responsive_layout(intro: impl IntoElement) -> impl IntoElement {
 }
 
 fn theme_transition(content: impl IntoElement) -> AnyElement {
-    use nsh_core::{
-        TransitionFallback,
-        shader::{Shader, TransitionKey},
-    };
-    let mut reveal = shader_transition()
+    use nsh_core::{TransitionFallback, shader::TransitionKey};
+    shader_transition()
         .flex_1()
         .value(move || TransitionKey::Bool(!reduce_motion() && dark()))
         .duration(std::time::Duration::from_millis(480))
-        .fallback(TransitionFallback::Fade);
-    if shaders_available()
-        && let Ok(shader) = Shader::compile(THEME_REVEAL)
-    {
-        reveal = reveal.source(shader)
-    }
-    reveal.child(content).into_element()
-}
-
-const THEME_REVEAL: &str = r#"
-        fn shade(uv: vec2f) -> vec4f {
-            let d = length((uv - vec2f(0.5)) * nsh.size);
-            let radius = (length(nsh.size) * 0.5 + 6.0) * (1.0 - pow(1.0 - nsh.progress, 3.0)) - 3.0;
-            return mix(sample_to(uv), sample_from(uv), smoothstep(radius - 2.0, radius + 2.0, d));
-        }
-    "#;
-
-#[test]
-fn theme_reveal_shader_compiles() -> Result<(), String> {
-    nsh_core::shader::Shader::compile(THEME_REVEAL)
-        .map(|_| ())
-        .map_err(|e| e.to_string())
+        .fallback(TransitionFallback::Fade)
+        .child(content)
+        .into_element()
 }

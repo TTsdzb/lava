@@ -13,10 +13,16 @@ multiple_unsafe_ops_per_block = "deny"
 
 [package]
 name = "nsh-app-lava"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 license = "MIT"
 publish = false
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "z"
+strip = true
 
 [dependencies]
 lava-core = { path = "crates/lava-core" }
@@ -29,16 +35,16 @@ futures-channel = "0.3"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-nsh-platform-linux = { version = "0.11.1", default-features = false, features = ["svg", "shader", "net", "sound", "webp"] }
+nsh-platform-linux = { version = "0.11.1", default-features = false, features = ["svg", "net", "sound", "webp"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-nsh-platform-macos = { version = "0.11.1", default-features = false, features = ["svg", "shader", "editor", "math"] }
+nsh-platform-macos = { version = "0.11.1", default-features = false, features = ["svg"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 nsh-platform-windows = { version = "0.11.1", default-features = false, features = ["svg", "net", "media", "webp"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
-nsh-platform-android = { version = "0.11.1", default-features = false, features = ["svg", "editor", "math"] }
+nsh-platform-android = { version = "0.11.1", default-features = false, features = ["svg"] }
 jni = "0.21"
 ndk-context = "0.1.1"
 

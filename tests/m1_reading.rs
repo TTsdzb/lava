@@ -1,5 +1,13 @@
+use lava_core::{
+    mermaid::{DiagramRenderer, DiagramTheme, MermaidRsRenderer},
+    theme::RgbColor,
+};
 use nsh_app_lava::App;
-use nsh_core::platform::{Idiom, Os};
+use nsh_core::{
+    ViewKind,
+    platform::{Idiom, Os},
+    svg::rasterize,
+};
 use nsh_engine::{EngineConfig, Points, Root, Size};
 use nsh_testing::Headless;
 use std::{fs, path::Path};
@@ -232,6 +240,85 @@ fn code_clipboard_diagram_and_error_source() -> TestResult {
     app.press("label:关闭灯箱")?;
     app.press("label:查看源码")?;
     app.wait_for("text:not a diagram")?;
+    Ok(())
+}
+
+const DIAGRAM: &str = "flowchart LR\n  A[Markdown 源码] --> B[原生渲染]";
+
+#[test]
+fn mermaid_labels_change_rasterized_pixels() -> TestResult {
+    let paper = RgbColor::parse_hex("#ffffff").ok_or("invalid background")?;
+    let ink = RgbColor::parse_hex("#000000").ok_or("invalid foreground")?;
+    let theme = DiagramTheme {
+        is_dark: false,
+        bg: paper,
+        surface: paper,
+        primary: ink,
+        text: ink,
+        border: ink,
+        font_family: "Noto Sans CJK SC".into(),
+    };
+    let svg = MermaidRsRenderer.render_svg(DIAGRAM, &theme)?;
+    assert!(svg.contains("Markdown 源码") && svg.contains("原生渲染"));
+    // Keep geometry identical by stripping only the generated text elements.
+    let mut without_text = svg.clone();
+    while let Some(start) = without_text.find("<text ") {
+        let end = without_text[start..]
+            .find("</text>")
+            .ok_or("unclosed SVG text")?;
+        without_text.replace_range(start..start + end + "</text>".len(), "");
+    }
+    let labeled = rasterize(svg.as_bytes(), 800)?;
+    let blank = rasterize(without_text.as_bytes(), 800)?;
+    assert_eq!((labeled.width, labeled.height), (blank.width, blank.height));
+    // Black text on white makes a single color channel sufficient for contrast.
+    let (labeled, _) = labeled.pixels.as_chunks::<4>();
+    let (blank, _) = blank.pixels.as_chunks::<4>();
+    let changed = labeled
+        .iter()
+        .zip(blank)
+        .filter(|(a, b)| a[0].abs_diff(b[0]) > 32)
+        .count();
+    assert!(changed > 100, "only {changed} visibly different pixels");
+    Ok(())
+}
+
+fn assert_image_under(app: &Headless, selector: &str) -> TestResult {
+    let screen = app.screen();
+    for node in screen.layout_nodes() {
+        if node.kind == ViewKind::Image
+            && screen.matches(&format!("{selector} >> view:{}", node.id))?
+        {
+            return Ok(());
+        }
+    }
+    Err(format!("missing image element under {selector}").into())
+}
+
+#[test]
+fn mermaid_and_embedded_svg_use_images_in_reading_and_lightbox() -> TestResult {
+    let dir = temp_vault()?;
+    fs::write(
+        dir.path().join("assets/label.svg"),
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="160" height="40"><text y="24">标签</text></svg>"#,
+    )?;
+    fs::write(
+        dir.path().join("notes/start.md"),
+        format!("~~~mermaid\n{DIAGRAM}\n~~~\n\n![标签](/assets/label.svg)"),
+    )?;
+    let mut app = launch(dir.path(), false)?;
+    app.press("id:file-/notes/start.md")?;
+    for button in ["label:放大图表", "label:查看图片 · 标签"] {
+        app.wait_for(button)?;
+        assert_image_under(&app, button)?;
+        app.press(button)?;
+        app.wait_for("label:图片查看器")?;
+        assert_image_under(&app, "label:图片查看器")?;
+        app.press("label:放大")?;
+        app.wait_for("125%")?;
+        assert_image_under(&app, "label:图片查看器")?;
+        app.press("label:关闭灯箱")?;
+    }
     Ok(())
 }
 

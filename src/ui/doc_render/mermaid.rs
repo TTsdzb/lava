@@ -24,7 +24,7 @@ pub(super) fn card(cx: RenderContext, source: String) -> AnyElement {
             primary: to_rgb(scheme.primary),
             text: to_rgb(scheme.on_surface),
             border: to_rgb(scheme.outline_variant),
-            font_family: "Noto Sans SC".into(),
+            font_family: "Noto Sans CJK SC".into(),
         };
         let cache = nsh_core::cache_dir();
         let source = source.clone();

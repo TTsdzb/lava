@@ -1,11 +1,16 @@
 {
   "name": "Lava",
   "id": "io.github.ttsdzb.lava",
-  "version": "0.1.0",
-  "build": 1,
+  "version": "0.1.1",
+  "build": 2,
   "rust": ".",
   "root": "App",
   "appearance": "system",
+  "window": {
+    "defaultSize": { "width": 1280, "height": 820 },
+    "minSize": { "width": 360, "height": 480 },
+    "restoreBounds": true
+  },
   "icon": {
     "linux": "assets/icon.png",
     "windows": "assets/icon.png",

@@ -11,6 +11,7 @@ type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 const EDITOR: &str = "id:editor";
 const QUERY: &str = "label:搜索笔记或命令";
 const PALETTE: &str = "id:palette-command";
+const UNFORMATTED_NOTE: &str = "---\ndate: 2026-01-01\n---\n\n中A";
 
 fn launch(src: &str, mobile: bool, live: bool, delay: u64) -> TestResult<(Headless, TempDir)> {
     let dir = tempfile::tempdir()?;
@@ -270,18 +271,88 @@ fn reading_mode_checks_external_changes_and_refreshes() -> TestResult {
 }
 
 #[test]
-fn close_tab_and_split_explicitly_save() -> TestResult {
-    let (mut app, dir) = editing("中A")?;
+fn untouched_split_and_close_preserve_note() -> TestResult {
+    let (mut app, dir) = editing(UNFORMATTED_NOTE)?;
     app.press_key("mod+\\")?;
     app.wait_for("id:split-pane")?;
     app.press("label:阅读")?;
-    assert_eq!(disk(&dir)?, "中 A");
+    app.wait_for("id:reading-pane")?;
+    assert_eq!(disk(&dir)?, UNFORMATTED_NOTE);
+    app.press_key("mod+e")?;
+    app.wait_for(EDITOR)?;
+    app.press_key("mod+w")?;
+    assert!(!app.screen().matches(EDITOR)?);
+    assert_eq!(disk(&dir)?, UNFORMATTED_NOTE);
+    Ok(())
+}
+
+#[test]
+fn undo_before_reading_preserves_note() -> TestResult {
+    let (mut app, dir) = editing(UNFORMATTED_NOTE)?;
+    app.press_key("ctrl+end")?;
+    app.type_text(EDITOR, "文")?;
+    assert_eq!(value(&app)?, format!("{UNFORMATTED_NOTE}文"));
+    app.press_key("ctrl+z")?;
+    assert_eq!(value(&app)?, UNFORMATTED_NOTE);
+    app.press("label:阅读")?;
+    app.wait_for("id:reading-pane")?;
+    assert_eq!(disk(&dir)?, UNFORMATTED_NOTE);
+    Ok(())
+}
+
+#[test]
+fn undo_after_raw_autosave_restores_original_bytes() -> TestResult {
+    let (mut app, dir) = launch(UNFORMATTED_NOTE, false, false, 150)?;
     app.press_key("mod+e")?;
     app.type_text(EDITOR, "")?;
     app.press_key("ctrl+end")?;
     app.type_text(EDITOR, "文")?;
+    app.wait(Duration::from_millis(300))?;
+    assert_eq!(disk(&dir)?, format!("{UNFORMATTED_NOTE}文"));
+    app.press_key("ctrl+z")?;
+    assert_eq!(value(&app)?, UNFORMATTED_NOTE);
+    app.press("label:阅读")?;
+    app.wait_for("id:reading-pane")?;
+    assert_eq!(disk(&dir)?, UNFORMATTED_NOTE);
+    Ok(())
+}
+
+#[test]
+fn explicit_save_formats_untouched_note() -> TestResult {
+    let (mut app, dir) = editing(UNFORMATTED_NOTE)?;
+    app.press_key("mod+s")?;
+    let saved = disk(&dir)?;
+    assert!(saved.contains("last-update: "));
+    assert!(saved.ends_with("中 A"));
+    assert_eq!(value(&app)?, saved);
+    Ok(())
+}
+
+#[test]
+fn leaving_split_saves_edits() -> TestResult {
+    let (mut app, dir) = editing(UNFORMATTED_NOTE)?;
+    app.press_key("mod+\\")?;
+    app.wait_for("id:split-pane")?;
+    app.type_text(EDITOR, "")?;
+    app.press_key("ctrl+end")?;
+    app.type_text(EDITOR, "文")?;
+    app.press("label:阅读")?;
+    app.wait_for("id:reading-pane")?;
+    let saved = disk(&dir)?;
+    assert!(saved.contains("last-update: "));
+    assert!(saved.ends_with("中 A 文"));
+    Ok(())
+}
+
+#[test]
+fn closing_tab_saves_edits() -> TestResult {
+    let (mut app, dir) = editing(UNFORMATTED_NOTE)?;
+    app.press_key("ctrl+end")?;
+    app.type_text(EDITOR, "文")?;
     app.press_key("mod+w")?;
-    assert_eq!(disk(&dir)?, "中 A 文");
+    let saved = disk(&dir)?;
+    assert!(saved.contains("last-update: "));
+    assert!(saved.ends_with("中 A 文"));
     assert!(!app.screen().matches(EDITOR)?);
     app.press_key("f1")?;
     app.type_text(QUERY, "格式化当前文档")?;
