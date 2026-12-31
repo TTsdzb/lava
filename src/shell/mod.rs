@@ -318,6 +318,7 @@ fn theme_toggle(vault: VaultStore) -> AnyElement {
 fn history(ws: WorkspaceStore) -> AnyElement {
     view()
         .flex_row()
+        .flex_shrink(0.)
         .child(
             icon_action("后退", LavaIcon::Back, move || ws.go_back())
                 .disabled(move || !ws.can_back())
@@ -341,16 +342,26 @@ fn desktop_bar(vault: VaultStore, files: Files, palette: Palette) -> AnyElement 
                 .items_center()
                 .gap_2()
                 .px_2()
+                .flex_1()
+                .min_w(px(0.))
+                .h_full()
                 .child(history(ws))
                 .child(tabs::strip(ws))
-                .child(icon_action("新建标签页", LavaIcon::Plus, move || {
-                    files.new_note()
-                }))
-                .child(save_status(ws))
-                .child(mode_switch(ws))
-                .child(conflict::badge(vault))
-                .child(palette.button())
-                .child(theme_toggle(vault)),
+                .child(
+                    view()
+                        .flex_shrink(0.)
+                        .flex_row()
+                        .items_center()
+                        .gap_2()
+                        .child(icon_action("新建标签页", LavaIcon::Plus, move || {
+                            files.new_note()
+                        }))
+                        .child(save_status(ws))
+                        .child(mode_switch(ws))
+                        .child(conflict::badge(vault))
+                        .child(palette.button())
+                        .child(theme_toggle(vault)),
+                ),
         )
         .into_element()
 }

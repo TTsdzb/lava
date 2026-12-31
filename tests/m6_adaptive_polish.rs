@@ -142,6 +142,79 @@ fn four_tiers_preserve_the_note_and_split_preference() -> Test {
 }
 
 #[test]
+fn desktop_tab_strip_keeps_three_tabs_visible() -> Test {
+    let (mut app, _dir) = fixture(1280., 820., 3)?;
+    for i in 0..3 {
+        app.press(&format!("id:file-/note{i}.md"))?;
+        if i >= 1 {
+            let menu = app
+                .screen()
+                .layout("id:tab-overflow-menu")?
+                .ok_or("missing overflow menu")?;
+            assert!(
+                !menu.hidden
+                    && !menu.clipped
+                    && menu.bounds.size.width.0 > 0.
+                    && menu.bounds.size.height.0 > 0.,
+                "{menu:?}"
+            );
+        }
+    }
+
+    let screen = app.screen();
+    let strip = screen.layout("id:tab-strip")?.ok_or("missing tab strip")?;
+    let scroll = screen
+        .layout("id:tab-scroll")?
+        .ok_or("missing tab scroll")?;
+    for layout in [&strip, &scroll] {
+        let size = layout.bounds.size;
+        assert!(
+            !layout.hidden && !layout.clipped && size.width.0 > 250. && size.height.0 >= 32.,
+            "{layout:?}"
+        );
+    }
+    let left = scroll.bounds.origin.x.0;
+    let right = left + scroll.bounds.size.width.0;
+    for i in 0..3 {
+        let selector = format!("id:tab-/note{i}.md");
+        let tab = screen.layout(&selector)?.ok_or(selector.as_str())?;
+        let bounds = tab.bounds;
+        assert!(
+            !tab.hidden
+                && !tab.clipped
+                && bounds.size.width.0 > 40.
+                && bounds.size.height.0 >= 24.
+                && bounds.origin.x.0 >= left
+                && bounds.origin.x.0 + bounds.size.width.0 <= right,
+            "{selector}: {tab:?}, scroll span {left}..{right}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn middle_click_closes_the_target_tab_and_flushes_edits() -> Test {
+    let (mut app, dir) = fixture(1280., 820., 2)?;
+    app.press("id:file-/note0.md")?;
+    app.press("id:file-/note1.md")?;
+    app.press_button("id:tab-/note0.md", None, nsh_core::MouseButton::Right)?;
+    assert!(app.screen().matches("id:tab-/note0.md")?);
+    app.press_button("id:tab-/note0.md", None, nsh_core::MouseButton::Middle)?;
+    assert!(!app.screen().matches("id:tab-/note0.md")?);
+    assert!(app.screen().selected("id:tab-/note1.md")?);
+
+    let note = dir.path().join("Notes/note1.md");
+    app.press("label:编辑")?;
+    app.type_text("id:editor", "draft")?;
+    app.wait_for("id:dirty-/note1.md")?;
+    assert!(!fs::read_to_string(&note)?.contains("draft"));
+    app.press_button("id:tab-/note1.md", None, nsh_core::MouseButton::Middle)?;
+    assert!(!app.screen().matches("id:tab-/note1.md")?);
+    assert!(fs::read_to_string(note)?.contains("draft"));
+    Ok(())
+}
+
+#[test]
 fn overflow_switch_and_close_others() -> Test {
     let (mut app, _dir) = fixture(1440., 900., 6)?;
     for i in 0..6 {

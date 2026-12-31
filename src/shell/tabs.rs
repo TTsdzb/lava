@@ -10,21 +10,32 @@ pub(super) fn strip(ws: WorkspaceStore) -> AnyElement {
             .collect::<Vec<_>>()
     });
     view()
+        .test_id("tab-strip")
         .flex_1()
+        .min_w(px(0.))
+        .h_full()
         .flex_row()
         .items_center()
         .gap_1()
-        .child(scroll().horizontal().flex_1().child(dynamic(move || {
-            view().flex_row().items_center().gap_1().children(
-                paths
-                    .get()
-                    .into_iter()
-                    .map(|(path, dirty)| tab(ws, path, dirty)),
-            )
-        })))
+        .child(
+            scroll()
+                .test_id("tab-scroll")
+                .horizontal()
+                .flex_1()
+                .min_w(px(0.))
+                .h_full()
+                .child(dynamic(move || {
+                    view().flex_row().items_center().gap_1().h_full().children(
+                        paths
+                            .get()
+                            .into_iter()
+                            .map(|(path, dirty)| tab(ws, path, dirty)),
+                    )
+                })),
+        )
         .child(dynamic(move || {
             let entries = paths.get();
-            (entries.len() > 1).then(|| overflow(ws, entries))
+            (entries.len() > 1).then(|| view().flex_shrink(0.).child(overflow(ws, entries)))
         }))
         .into_element()
 }
@@ -34,11 +45,18 @@ fn tab(ws: WorkspaceStore, path: VaultPath, dirty: bool) -> AnyElement {
     let label = format!("关闭 {name}");
     let active = ws.active_tab().as_ref() == Some(&path);
     let target = path.clone();
+    let middle_path = path.clone();
     view()
         .key(path.as_str().to_string())
+        .flex_shrink(0.)
         .flex_row()
         .items_center()
         .rounded_lg()
+        .on_aux_click(move |e: &AuxClickEvent| {
+            if e.button == AuxClickButton::Middle {
+                ws.close_tab(&middle_path);
+            }
+        })
         .when(active, |v| {
             v.bg(secondary_container).text_color(on_secondary_container)
         })
